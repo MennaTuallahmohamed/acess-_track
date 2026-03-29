@@ -548,6 +548,8 @@ class _EmptyState extends StatelessWidget {
 class ProfileScreen extends StatelessWidget {
   final UserModel user;
   final VoidCallback onLogout, onPersonalData, onNotifications, onSecurity, onMonthlyReports;
+  final void Function(Locale) onSetLocale;
+  final Locale currentLocale;
 
   const ProfileScreen({
     super.key,
@@ -557,6 +559,8 @@ class ProfileScreen extends StatelessWidget {
     required this.onNotifications,
     required this.onSecurity,
     required this.onMonthlyReports,
+    required this.onSetLocale,
+    required this.currentLocale,
   });
 
   @override
@@ -644,7 +648,11 @@ class ProfileScreen extends StatelessWidget {
                   const SizedBox(height: 12),
 
                   // Language switcher
-                  _LangCard(l: l).animate(delay: 130.ms).fadeIn().slideY(begin: 0.08),
+                  _LangCard(
+                    l: l,
+                    currentLocale: currentLocale,
+                    onSetLocale: onSetLocale,
+                  ).animate(delay: 130.ms).fadeIn().slideY(begin: 0.08),
 
                   const SizedBox(height: 12),
 
@@ -748,11 +756,13 @@ class _MI {
 // ── Language Switcher ────────────────────────────────────
 class _LangCard extends StatelessWidget {
   final AppLocalizations l;
-  const _LangCard({required this.l});
+  final Locale currentLocale;
+  final void Function(Locale) onSetLocale;
+  const _LangCard({required this.l, required this.currentLocale, required this.onSetLocale});
 
   @override
   Widget build(BuildContext context) {
-    final ctrl = LanguageController.of(context);
+    final isAr = currentLocale.languageCode == 'ar';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: AppColors.surfaceCard, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
@@ -760,19 +770,15 @@ class _LangCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Container(
-              width: 36, height: 36,
-              decoration: BoxDecoration(color: AppColors.accent.withOpacity(0.12), borderRadius: BorderRadius.circular(10)),
-              child: const Icon(Icons.language_rounded, color: AppColors.accent, size: 18),
-            ),
+            Container(width: 36, height: 36, decoration: BoxDecoration(color: AppColors.accent.withOpacity(0.12), borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.language_rounded, color: AppColors.accent, size: 18)),
             const SizedBox(width: 14),
             Text(l.language, style: AppText.body),
           ]),
           const SizedBox(height: 14),
           Row(children: [
-            Expanded(child: _LangBtn(label: 'العربية', flag: '🇪🇬', sel: l.isAr,   onTap: () => ctrl.setLocale(const Locale('ar', 'EG')))),
+            Expanded(child: _LangBtn(label: 'العربية', flag: '🇪🇬', sel: isAr,  onTap: () => onSetLocale(const Locale('ar', 'EG')))),
             const SizedBox(width: 10),
-            Expanded(child: _LangBtn(label: 'English',  flag: '🇺🇸', sel: !l.isAr, onTap: () => ctrl.setLocale(const Locale('en', 'US')))),
+            Expanded(child: _LangBtn(label: 'English',  flag: '🇺🇸', sel: !isAr, onTap: () => onSetLocale(const Locale('en', 'US')))),
           ]),
         ],
       ),

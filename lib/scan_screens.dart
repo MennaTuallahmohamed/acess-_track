@@ -60,7 +60,7 @@ class _ScanBarcodeScreenState extends State<ScanBarcodeScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(AppStrings.scanBarcode, style: AppText.h4.copyWith(color: Colors.white)),
+        title: Text('مسح الباركود', style: AppText.h4.copyWith(color: Colors.white)),
         actions: [
           IconButton(
             icon: Icon(
@@ -128,12 +128,12 @@ class _ScanBarcodeScreenState extends State<ScanBarcodeScreen> {
             ),
           ),
 
-          // Bottom panel
+          // Bottom panel — FIXED OVERFLOW
           Expanded(
             flex: 3,
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
               decoration: const BoxDecoration(
                 color: AppColors.surfaceGrey,
                 borderRadius: BorderRadius.only(
@@ -141,85 +141,102 @@ class _ScanBarcodeScreenState extends State<ScanBarcodeScreen> {
                   topRight: Radius.circular(28),
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Divider label
-                  Row(
-                    children: [
-                      const Expanded(child: Divider(color: AppColors.border)),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(AppStrings.orManual, style: AppText.small),
-                      ),
-                      const Expanded(child: Divider(color: AppColors.border)),
-                    ],
-                  ),
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Divider label
+                    Row(
+                      children: [
+                        const Expanded(child: Divider(color: AppColors.border)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Text('أو', style: AppText.small),
+                        ),
+                        const Expanded(child: Divider(color: AppColors.border)),
+                      ],
+                    ),
 
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
 
-                  // Manual input
-                  Text(AppStrings.manualInput, style: AppText.bodyMed, textAlign: TextAlign.right),
-                  const SizedBox(height: 8),
+                    // Manual input label
+                    Text('إدخال يدوي', style: AppText.bodyMed, textAlign: TextAlign.right),
+                    const SizedBox(height: 8),
 
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _manualCtrl,
-                          textDirection: TextDirection.ltr,
-                          textCapitalization: TextCapitalization.characters,
-                          decoration: InputDecoration(
-                            hintText: AppStrings.devicePlaceholder,
-                            prefixIcon: const Icon(Icons.qr_code_rounded, size: 20, color: AppColors.textHint),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    // Input + Button Row
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _manualCtrl,
+                            textDirection: TextDirection.ltr,
+                            textCapitalization: TextCapitalization.characters,
+                            maxLines: 1,
+                            decoration: InputDecoration(
+                              hintText: 'EGY-CAI-XXXX',
+                              prefixIcon: const Icon(Icons.qr_code_rounded, size: 20, color: AppColors.textHint),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              isDense: true,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: AppColors.accent,
-                          borderRadius: BorderRadius.circular(14),
+                        const SizedBox(width: 10),
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: AppColors.accent,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: IconButton(
+                            icon: const Icon(Icons.arrow_forward_rounded, color: AppColors.primary, size: 20),
+                            onPressed: () {
+                              if (_manualCtrl.text.trim().isNotEmpty) {
+                                widget.onManualSearch(_manualCtrl.text.trim().toUpperCase());
+                              }
+                            },
+                          ),
                         ),
-                        child: IconButton(
-                          icon: const Icon(Icons.arrow_forward_rounded, color: AppColors.primary),
-                          onPressed: () {
-                            if (_manualCtrl.text.trim().isNotEmpty) {
-                              widget.onManualSearch(_manualCtrl.text.trim().toUpperCase());
-                            }
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
 
-                  const SizedBox(height: 12),
-
-                  // Search DB button
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      if (_manualCtrl.text.trim().isNotEmpty) {
-                        widget.onManualSearch(_manualCtrl.text.trim().toUpperCase());
-                      }
-                    },
-                    icon: const Icon(Icons.search_rounded, size: 20),
-                    label: Text(AppStrings.searchDB),
-                  ),
-
-                  if (widget.recentScans.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    ...widget.recentScans.take(1).map((s) => _RecentScanChip(code: s, onTap: () => widget.onManualSearch(s))),
+
+                    // Search DB button
+                    SizedBox(
+                      height: 44,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          if (_manualCtrl.text.trim().isNotEmpty) {
+                            widget.onManualSearch(_manualCtrl.text.trim().toUpperCase());
+                          }
+                        },
+                        icon: const Icon(Icons.search_rounded, size: 18),
+                        label: Text('بحث في قاعدة البيانات'),
+                      ),
+                    ),
+
+                    if (widget.recentScans.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      ..._buildRecentScans(),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  List<Widget> _buildRecentScans() {
+    return widget.recentScans.take(1).map((s) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: _RecentScanChip(code: s, onTap: () => widget.onManualSearch(s)),
+    )).toList();
   }
 }
 
@@ -255,10 +272,10 @@ class _ScanOverlay extends StatelessWidget {
         ),
         // Instruction text
         Positioned(
-          top: MediaQuery.of(navigatorKey.currentContext!).size.height * 0.28 + 220,
+          bottom: 80,
           left: 0, right: 0,
           child: Text(
-            AppStrings.pointCamera,
+            'وجّه الكاميرا نحو الباركود',
             textAlign: TextAlign.center,
             style: AppText.small.copyWith(color: Colors.white),
           ),
@@ -279,9 +296,6 @@ class _ScanOverlay extends StatelessWidget {
     ];
   }
 }
-
-// We need a global key for navigatorKey in _ScanOverlay — simplified here
-final navigatorKey = GlobalKey<NavigatorState>();
 
 class _Corner extends StatelessWidget {
   final double? top, left, right, bottom;
@@ -360,13 +374,17 @@ class _RecentScanChip extends StatelessWidget {
     onTap: onTap,
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(color: AppColors.surfaceCard, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.border)),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.border)
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(Icons.history_rounded, size: 14, color: AppColors.textHint),
           const SizedBox(width: 6),
-          Text('آخر مسح: $code', style: AppText.small),
+          Text('آخر مسح: $code', style: AppText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
       ),
     ),
@@ -411,7 +429,7 @@ class DeviceDetailsScreen extends StatelessWidget {
                   icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
                   onPressed: onBack,
                 ),
-                title: Text(AppStrings.deviceDetails, style: AppText.h4.copyWith(color: Colors.white)),
+                title: Text('تفاصيل الجهاز', style: AppText.h4.copyWith(color: Colors.white)),
                 centerTitle: true,
               ),
 
@@ -458,13 +476,15 @@ class DeviceDetailsScreen extends StatelessWidget {
                                             type: statusFromString(device.status),
                                           ),
                                           const SizedBox(width: 8),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.surfaceGrey,
-                                              borderRadius: BorderRadius.circular(20),
+                                          Expanded(
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.surfaceGrey,
+                                                borderRadius: BorderRadius.circular(20),
+                                              ),
+                                              child: Text(device.brand, style: AppText.small.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
                                             ),
-                                            child: Text(device.brand, style: AppText.small.copyWith(fontWeight: FontWeight.w600)),
                                           ),
                                         ],
                                       ),
@@ -482,11 +502,11 @@ class DeviceDetailsScreen extends StatelessWidget {
 
                       // Device data
                       _InfoSection(
-                        title: AppStrings.deviceData,
+                        title: 'بيانات الجهاز',
                         icon: Icons.info_outline_rounded,
                         rows: [
-                          _InfoRow(AppStrings.deviceType, device.typeAr),
-                          _InfoRow(AppStrings.location, '${device.room} — ${device.building}'),
+                          _InfoRow('نوع الجهاز', device.typeAr),
+                          _InfoRow('الموقع', '${device.room} — ${device.building}'),
                         ],
                       )
                       .animate(delay: 100.ms).fadeIn().slideY(begin: 0.1),
@@ -495,11 +515,11 @@ class DeviceDetailsScreen extends StatelessWidget {
 
                       // Maintenance status
                       _InfoSection(
-                        title: AppStrings.maintenanceStatus,
+                        title: 'حالة الصيانة',
                         icon: Icons.build_circle_outlined,
                         rows: [
-                          _InfoRow(AppStrings.lastInspection, _formatDate(device.lastInspectionDate)),
-                          _InfoRow(AppStrings.inspector, device.lastInspectorName ?? 'لا يوجد'),
+                          _InfoRow('آخر تفتيش', _formatDate(device.lastInspectionDate)),
+                          _InfoRow('المفتش', device.lastInspectorName ?? 'لا يوجد'),
                         ],
                       )
                       .animate(delay: 150.ms).fadeIn().slideY(begin: 0.1),
@@ -531,10 +551,13 @@ class DeviceDetailsScreen extends StatelessWidget {
                 color: AppColors.surface,
                 border: Border(top: BorderSide(color: AppColors.border)),
               ),
-              child: ElevatedButton.icon(
-                onPressed: onStartInspection,
-                icon: const Icon(Icons.search_rounded, size: 20),
-                label: Text(AppStrings.startInspection),
+              child: SizedBox(
+                height: 48,
+                child: ElevatedButton.icon(
+                  onPressed: onStartInspection,
+                  icon: const Icon(Icons.search_rounded, size: 20),
+                  label: const Text('ابدأ التفتيش'),
+                ),
               ),
             ),
           )
@@ -573,13 +596,13 @@ class _InfoSection extends StatelessWidget {
         const SizedBox(height: 14),
         const Divider(color: AppColors.border, height: 1),
         const SizedBox(height: 14),
-        ...rows.map((r) => Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+        ...rows.asMap().entries.map((e) => Padding(
+          padding: EdgeInsets.only(bottom: e.key < rows.length - 1 ? 12 : 0),
           child: Row(
             children: [
-              Text(r.label, style: AppText.small),
+              Text(e.value.label, style: AppText.small),
               const Spacer(),
-              Text(r.value, style: AppText.bodyMed),
+              Text(e.value.value, style: AppText.bodyMed, maxLines: 1, overflow: TextOverflow.ellipsis),
             ],
           ),
         )),
@@ -616,7 +639,7 @@ class _MapPlaceholder extends StatelessWidget {
             children: [
               const Icon(Icons.location_on_rounded, size: 18, color: AppColors.accent),
               const SizedBox(width: 8),
-              Text(AppStrings.deviceLocation, style: AppText.h4),
+              Text('موقع الجهاز', style: AppText.h4),
             ],
           ),
         ),
@@ -645,7 +668,7 @@ class _MapPlaceholder extends StatelessWidget {
                         color: AppColors.primary,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(building, style: AppText.small.copyWith(color: Colors.white)),
+                      child: Text(building, style: AppText.small.copyWith(color: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
                     Container(
                       width: 2, height: 10,
