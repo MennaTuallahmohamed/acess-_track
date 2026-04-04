@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../core/widgets/widgets.dart';
+import 'package:access_track/core/widgets/widgets.dart';
 
 // ═══════════════════════════════════════════════════════
 //  SCREEN 6: INSPECTION FORM (4 steps)
@@ -15,12 +15,15 @@ class InspectionFormScreen extends StatefulWidget {
   final DeviceModel device;
   final Future<String?> Function(InspectionDraft draft) onSubmit;
   final VoidCallback onBack;
+  /// Prisma `User.id` for audit trail in [InspectionDraft].
+  final int? technicianId;
 
   const InspectionFormScreen({
     super.key,
     required this.device,
     required this.onSubmit,
     required this.onBack,
+    this.technicianId,
   });
 
   @override
@@ -31,6 +34,7 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
   int _step = 2; // 0:Scan done, 1:Details done, 2:Inspection, 3:Send
   InspectionResult? _result;
   final _notesCtrl = TextEditingController();
+  final _issueReasonCtrl = TextEditingController();
   File? _photo;
   bool _submitting = false;
   String? _error;
@@ -56,9 +60,22 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
     if (xfile != null) setState(() => _photo = File(xfile.path));
   }
 
+  bool get _needsIssueReason =>
+      _result == InspectionResult.notOk ||
+      _result == InspectionResult.partial ||
+      _result == InspectionResult.notReachable;
+
   Future<void> _submit() async {
     if (_result == null) {
       setState(() => _error = 'يرجى تحديد حالة الجهاز');
+      return;
+    }
+    if (_photo == null) {
+      setState(() => _error = 'يرجى التقاط صورة للجهاز');
+      return;
+    }
+    if (_needsIssueReason && _issueReasonCtrl.text.trim().isEmpty) {
+      setState(() => _error = 'يرجى كتابة سبب المشكلة أو وصف الحالة');
       return;
     }
     setState(() { _submitting = true; _error = null; });
@@ -73,7 +90,10 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
       latitude: _lat ?? 0,
       longitude: _lng ?? 0,
       createdAt: DateTime.now(),
-      inspectorId: 'current_user_id',
+      inspectorId: widget.technicianId != null
+          ? '${widget.technicianId}'
+          : 'current_user_id',
+      issueReason: _issueReasonCtrl.text.trim(),
     );
 
     final error = await widget.onSubmit(draft);
@@ -86,6 +106,7 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
   @override
   void dispose() {
     _notesCtrl.dispose();
+    _issueReasonCtrl.dispose();
     super.dispose();
   }
 
@@ -190,6 +211,22 @@ class _InspectionFormScreenState extends State<InspectionFormScreen> {
                 .animate(delay: 100.ms).fadeIn().slideY(begin: 0.1),
 
                 const SizedBox(height: 12),
+
+                if (_needsIssueReason) ...[
+                  _FormSection(
+                    title: 'سبب المشكلة / الوصف',
+                    child: TextFormField(
+                      controller: _issueReasonCtrl,
+                      maxLines: 2,
+                      textDirection: TextDirection.rtl,
+                      decoration: const InputDecoration(
+                        hintText: 'وصف مختصر للعطل أو سبب عدم إتمام الفحص',
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                  ).animate(delay: 120.ms).fadeIn().slideY(begin: 0.08),
+                  const SizedBox(height: 12),
+                ],
 
                 // Notes
                 _FormSection(
@@ -407,11 +444,20 @@ class InspectionSuccessScreen extends StatelessWidget {
 
   String get _resultAr {
     switch (result) {
-      case 'good':        return 'سليم';
-      case 'minor':       return 'صيانة طفيفة';
-      case 'maintenance': return 'صيانة';
-      case 'faulty':      return 'عطل';
-      default:            return result;
+      case 'ok':
+      case 'good':
+        return 'سليم';
+      case 'notOk':
+      case 'faulty':
+        return 'غير سليم';
+      case 'partial':
+      case 'minor':
+        return 'جزئي';
+      case 'notReachable':
+      case 'maintenance':
+        return 'غير متاح للوصول';
+      default:
+        return result;
     }
   }
 

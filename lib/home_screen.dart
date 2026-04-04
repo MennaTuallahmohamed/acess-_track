@@ -4,7 +4,7 @@ import 'package:access_track/core/modals/models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
-import '../../../../core/widgets/widgets.dart';
+import 'package:access_track/core/widgets/widgets.dart';
 
 class HomeScreen extends StatelessWidget {
   final UserModel user;

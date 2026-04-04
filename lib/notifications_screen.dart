@@ -1,4 +1,5 @@
 import 'package:access_track/app_localizations.dart';
+import 'package:access_track/core/api/access_track_api.dart';
 import 'package:access_track/core/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -37,8 +38,25 @@ class NItem {
 // ═══════════════════════════════════════════════════════
 //  SCREEN
 // ═══════════════════════════════════════════════════════
+NCategory _categoryFromApi(String? type) {
+  switch (type) {
+    case 'TASK_ASSIGNMENT':
+    case 'TASK':
+      return NCategory.task;
+    case 'ALERT':
+    case 'URGENT':
+      return NCategory.alert;
+    case 'UPDATE':
+      return NCategory.update;
+    default:
+      return NCategory.system;
+  }
+}
+
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
+  final AccessTrackApi api;
+
+  const NotificationsScreen({super.key, required this.api});
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -46,114 +64,60 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   String _filter = 'all';
+  List<NItem> _items = [];
+  bool _loading = true;
+  String? _loadError;
 
-  final List<NItem> _items = [
-    NItem(
-      id: 'n1',
-      titleAr: 'مهمة تفتيش جديدة',
-      titleEn: 'New Inspection Task Assigned',
-      bodyAr:
-          'تم تعيين جهاز EGY-CAI-0571 لك للتفتيش الأسبوعي — مبنى الإدارة المركزية، مكتب 105',
-      bodyEn:
-          'Device EGY-CAI-0571 assigned for weekly inspection — Central Admin Building, Room 105',
-      cat: NCategory.task,
-      time: DateTime.now().subtract(const Duration(minutes: 4)),
-      code: 'EGY-CAI-0571',
-      actionAr: 'ابدأ التفتيش',
-      actionEn: 'Start Inspection',
-    ),
-    NItem(
-      id: 'n2',
-      titleAr: 'تنبيه عاجل: جهاز لم يُفتَّش',
-      titleEn: 'Urgent Alert: Device Not Inspected',
-      bodyAr:
-          'الجهاز EGY-CAI-0452 لم يُفتَّش منذ 31 يوماً — يجب التفتيش الفوري قبل نهاية اليوم',
-      bodyEn:
-          'Device EGY-CAI-0452 not inspected for 31 days — Immediate inspection required before end of day',
-      cat: NCategory.alert,
-      time: DateTime.now().subtract(const Duration(hours: 2)),
-      code: 'EGY-CAI-0452',
-      actionAr: 'عرض الجهاز',
-      actionEn: 'View Device',
-    ),
-    NItem(
-      id: 'n3',
-      titleAr: 'تم قبول تقرير التفتيش',
-      titleEn: 'Inspection Report Approved',
-      bodyAr:
-          'تم قبول تقرير RPT-08847 ومراجعته من المشرف م. سامح علي — حاسب آلي Dell OptiPlex',
-      bodyEn:
-          'Report RPT-08847 reviewed and approved by supervisor Eng. Sameh Ali — Dell OptiPlex PC',
-      cat: NCategory.task,
-      time: DateTime.now().subtract(const Duration(hours: 4, minutes: 20)),
-      read: true,
-      code: 'RPT-08847',
-    ),
-    NItem(
-      id: 'n4',
-      titleAr: 'تحديث قاعدة البيانات',
-      titleEn: 'Database Updated',
-      bodyAr:
-          'تمت إضافة 12 جهاز access control جديد في المبنى ج — تأكد من تحديث قائمة مهامك',
-      bodyEn:
-          '12 new access control devices added in Building C — Please update your task list',
-      cat: NCategory.system,
-      time: DateTime.now().subtract(const Duration(hours: 6)),
-      read: true,
-    ),
-    NItem(
-      id: 'n5',
-      titleAr: 'تذكير: 3 أجهزة مجدولة اليوم',
-      titleEn: 'Reminder: 3 Devices Scheduled Today',
-      bodyAr:
-          'لديك 3 أجهزة مجدولة للتفتيش اليوم — آخر موعد الساعة 3 مساءً في الطابق الثاني',
-      bodyEn:
-          'You have 3 devices scheduled for today\'s inspection — Deadline: 3 PM, Second Floor',
-      cat: NCategory.alert,
-      time: DateTime.now().subtract(const Duration(hours: 8)),
-      read: true,
-    ),
-    NItem(
-      id: 'n6',
-      titleAr: 'مزامنة ناجحة ✓',
-      titleEn: 'Sync Completed Successfully ✓',
-      bodyAr:
-          'تم رفع 24 تقرير بنجاح إلى الخادم الوزاري — لا توجد تقارير معلقة',
-      bodyEn:
-          '24 reports successfully uploaded to ministry server — No pending reports',
-      cat: NCategory.system,
-      time: DateTime.now().subtract(const Duration(hours: 9, minutes: 47)),
-      read: true,
-    ),
-    NItem(
-      id: 'n7',
-      titleAr: 'إصدار جديد متاح: v3.0.1',
-      titleEn: 'New Update Available: v3.0.1',
-      bodyAr:
-          'تحديث جديد يتضمن تحسينات في سرعة المسح وإصلاح مشكلة الـ GPS في المباني المغلقة',
-      bodyEn:
-          'New update includes improved scan speed and GPS fix for indoor locations',
-      cat: NCategory.update,
-      time: DateTime.now().subtract(const Duration(days: 1, hours: 3)),
-      read: true,
-      actionAr: 'تحديث الآن',
-      actionEn: 'Update Now',
-    ),
-    NItem(
-      id: 'n8',
-      titleAr: 'تقرير شهري جاهز',
-      titleEn: 'Monthly Report Ready',
-      bodyAr:
-          'تقرير شهر مارس جاهز للمراجعة — تم فحص 284 جهاز بمعدل إنجاز 97%',
-      bodyEn:
-          'March monthly report is ready — 284 devices inspected with 97% completion rate',
-      cat: NCategory.system,
-      time: DateTime.now().subtract(const Duration(days: 2)),
-      read: true,
-      actionAr: 'عرض التقرير',
-      actionEn: 'View Report',
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final raw = await widget.api.fetchMyNotifications();
+      final list = <NItem>[];
+      for (final e in raw) {
+        if (e is! Map) continue;
+        final m = Map<String, dynamic>.from(e);
+        final id = '${m['id'] ?? ''}';
+        final createdAt = m['createdAt'] as String?;
+        final t = createdAt != null ? DateTime.tryParse(createdAt) ?? DateTime.now() : DateTime.now();
+        list.add(
+          NItem(
+            id: id,
+            titleAr: m['title'] as String? ?? '',
+            titleEn: m['title'] as String? ?? '',
+            bodyAr: m['body'] as String? ?? '',
+            bodyEn: m['body'] as String? ?? '',
+            cat: _categoryFromApi(m['type'] as String?),
+            time: t,
+            read: m['isRead'] == true,
+            code: m['referenceId'] != null ? '${m['referenceId']}' : null,
+          ),
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _items = list;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loadError = e.toString();
+          _loading = false;
+          _items = [];
+        });
+      }
+    }
+  }
 
   List<NItem> get _filtered {
     if (_filter == 'all') return _items;
@@ -195,6 +159,42 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    if (_loading) {
+      return Scaffold(
+        backgroundColor: AppColors.surfaceGrey,
+        appBar: AppBar(
+          backgroundColor: AppColors.primary,
+          title: Text('الإشعارات', style: AppText.h4.copyWith(color: Colors.white)),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_loadError != null) {
+      return Scaffold(
+        backgroundColor: AppColors.surfaceGrey,
+        appBar: AppBar(
+          backgroundColor: AppColors.primary,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+            onPressed: () => Navigator.pop(context),
+          ),
+          title: Text('الإشعارات', style: AppText.h4.copyWith(color: Colors.white)),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_loadError!, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                TextButton(onPressed: _load, child: const Text('إعادة المحاولة')),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final grouped = _grouped(l);
 
     return Scaffold(

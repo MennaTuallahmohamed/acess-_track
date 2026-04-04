@@ -1,8 +1,11 @@
+import 'package:access_track/core/api/api_config.dart';
+
 // ═══════════════════════════════════════════════════════
 //  API CONSTANTS
 // ═══════════════════════════════════════════════════════
 class ApiConstants {
-  static const baseUrl        = 'https://api.inspection.gov.eg/api/v1';
+  /// Prisma/Express backend (`ApiConfig`). Override with `--dart-define=API_BASE_URL=...`.
+  static String get baseUrl => ApiConfig.baseUrl;
   static const connectTimeout = Duration(seconds: 30);
   static const receiveTimeout = Duration(seconds: 60);
 
@@ -63,7 +66,8 @@ class HiveBoxes {
 // ═══════════════════════════════════════════════════════
 enum DeviceStatus { good, needsMaintenance, underReview, faulty }
 enum DeviceType   { computer, printer, camera, accessControl, projector, scanner, other }
-enum InspectionResult { good, minorIssue, maintenance, faulty }
+/// Aligned with Prisma `InspectionStatus`: OK, NOT_OK, PARTIAL, NOT_REACHABLE.
+enum InspectionResult { ok, notOk, partial, notReachable }
 enum SyncStatus   { synced, pending, failed }
 enum UserRole     { technician, supervisor, admin, military }
 
@@ -117,18 +121,28 @@ extension DeviceTypeExt on DeviceType {
 extension InspectionResultExt on InspectionResult {
   String get labelAr {
     switch (this) {
-      case InspectionResult.good:        return 'سليم ويعمل بكفاءة';
-      case InspectionResult.minorIssue:  return 'يحتاج صيانة طفيفة';
-      case InspectionResult.maintenance: return 'يحتاج صيانة عاجلة';
-      case InspectionResult.faulty:      return 'عطل كامل';
+      case InspectionResult.ok:
+        return 'سليم';
+      case InspectionResult.notOk:
+        return 'غير سليم';
+      case InspectionResult.partial:
+        return 'جزئي';
+      case InspectionResult.notReachable:
+        return 'غير متاح للوصول';
     }
   }
+
+  /// Draft / UI token (maps to Prisma via [mapDraftResultToInspectionStatus]).
   String get apiValue {
     switch (this) {
-      case InspectionResult.good:        return 'good';
-      case InspectionResult.minorIssue:  return 'minor';
-      case InspectionResult.maintenance: return 'maintenance';
-      case InspectionResult.faulty:      return 'faulty';
+      case InspectionResult.ok:
+        return 'ok';
+      case InspectionResult.notOk:
+        return 'notOk';
+      case InspectionResult.partial:
+        return 'partial';
+      case InspectionResult.notReachable:
+        return 'notReachable';
     }
   }
 }

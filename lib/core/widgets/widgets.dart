@@ -67,11 +67,18 @@ extension StatusTypeExt on StatusType {
 
 StatusType statusFromString(String s) {
   switch (s) {
-    case 'good':        return StatusType.good;
-    case 'maintenance': return StatusType.maintenance;
-    case 'review':      return StatusType.review;
-    case 'faulty':      return StatusType.faulty;
-    default:            return StatusType.pending;
+    case 'good':
+      return StatusType.good;
+    case 'maintenance':
+      return StatusType.maintenance;
+    case 'review':
+      return StatusType.review;
+    case 'faulty':
+      return StatusType.faulty;
+    case 'minor':
+      return StatusType.review;
+    default:
+      return StatusType.pending;
   }
 }
 

@@ -1,5 +1,17 @@
 import 'package:hive/hive.dart';
 
+String _normalizeRoleNameForUi(String roleName) {
+  final lower = roleName.toLowerCase();
+  if (lower.contains('admin')) return 'admin';
+  if (lower.contains('super') || roleName.contains('مشرف')) {
+    return 'supervisor';
+  }
+  if (lower.contains('military') || roleName.contains('عسكري')) {
+    return 'military';
+  }
+  return 'technician';
+}
+
 // ═══════════════════════════════════════════════════════
 //  USER MODEL
 // ═══════════════════════════════════════════════════════
@@ -14,6 +26,9 @@ class UserModel {
   final int monthInspections;
   final double completionRate;
   final String token;
+  /// Numeric user id from Prisma (for `technicianId` on inspections).
+  final int? apiUserId;
+  final String? jobTitle;
 
   const UserModel({
     required this.id,
@@ -26,6 +41,8 @@ class UserModel {
     this.monthInspections = 0,
     this.completionRate = 0.0,
     required this.token,
+    this.apiUserId,
+    this.jobTitle,
   });
 
   String get displayRole {
@@ -49,7 +66,55 @@ class UserModel {
     monthInspections: json['month_inspections'] as int? ?? 0,
     completionRate: (json['completion_rate'] as num?)?.toDouble() ?? 0.0,
     token: json['token'] as String,
+    apiUserId: json['api_user_id'] as int?,
   );
+
+  /// `data` object from `POST /auth/login` (`accessToken` + `user`).
+  factory UserModel.fromLoginEnvelope(Map<String, dynamic> data) {
+    final token = data['accessToken'] as String? ?? '';
+    final json = data['user'] as Map<String, dynamic>? ?? {};
+    final rawId = json['id'];
+    final idStr = rawId is int ? '$rawId' : rawId as String? ?? '';
+    final name = (json['fullName'] as String?)?.trim();
+    final roleRaw = (json['role'] as String? ?? 'TECHNICIAN').toLowerCase();
+    return UserModel(
+      id: idStr,
+      employeeId: (json['username'] ?? json['email'] ?? '') as String? ?? '',
+      name: (name != null && name.isNotEmpty) ? name : 'مستخدم',
+      role: _normalizeRoleNameForUi(roleRaw),
+      region: json['region'] as String? ?? '',
+      avatarUrl: null,
+      totalInspections: 0,
+      monthInspections: 0,
+      completionRate: 0,
+      token: token,
+      apiUserId: rawId is int ? rawId : int.tryParse(idStr),
+      jobTitle: json['jobTitle'] as String?,
+    );
+  }
+
+  /// Merge `GET /users/me` stats into an existing session user.
+  UserModel copyWithProfile(Map<String, dynamic> me) {
+    return UserModel(
+      id: id,
+      employeeId: (me['username']?.toString() ?? employeeId),
+      name: (me['fullName'] as String?)?.trim().isNotEmpty == true
+          ? (me['fullName'] as String)
+          : name,
+      role: role,
+      region: (me['region'] as String?)?.isNotEmpty == true
+          ? me['region'] as String
+          : region,
+      avatarUrl: avatarUrl,
+      totalInspections: me['totalInspections'] as int? ?? totalInspections,
+      monthInspections: me['monthlyInspections'] as int? ?? monthInspections,
+      completionRate:
+          (me['completionRate'] as num?)?.toDouble() ?? completionRate,
+      token: token,
+      apiUserId: apiUserId,
+      jobTitle: me['jobTitle'] as String? ?? jobTitle,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -62,6 +127,7 @@ class UserModel {
     'month_inspections': monthInspections,
     'completion_rate': completionRate,
     'token': token,
+    'api_user_id': apiUserId,
   };
 }
 
@@ -171,6 +237,8 @@ class InspectionDraft extends HiveObject {
   @HiveField(8) DateTime createdAt;
   @HiveField(9) bool isSynced;
   @HiveField(10) String inspectorId;
+  /// سبب المشكلة (للـ API). غير مخزّن في Hive للنسخ القديمة من المحولات.
+  String issueReason;
 
   InspectionDraft({
     required this.localId,
@@ -184,6 +252,7 @@ class InspectionDraft extends HiveObject {
     required this.createdAt,
     this.isSynced = false,
     required this.inspectorId,
+    this.issueReason = '',
   });
 
   Map<String, dynamic> toApiJson() => {
@@ -240,11 +309,18 @@ class ReportModel {
 
   String get resultAr {
     switch (result) {
-      case 'good':        return 'سليم';
-      case 'minor':       return 'صيانة طفيفة';
-      case 'maintenance': return 'صيانة';
-      case 'faulty':      return 'عطل';
-      default:            return result;
+      case 'good':
+        return 'سليم';
+      case 'minor':
+        return 'جزئي';
+      case 'maintenance':
+        return 'صيانة';
+      case 'faulty':
+        return 'غير سليم';
+      case 'review':
+        return 'قيد المراجعة';
+      default:
+        return result;
     }
   }
 

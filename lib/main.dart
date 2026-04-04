@@ -1,5 +1,8 @@
 import 'package:access_track/app_localizations.dart';
 import 'package:access_track/auth_screens.dart';
+import 'package:access_track/core/api/access_track_api.dart';
+import 'package:access_track/core/api/dio_client.dart';
+import 'package:access_track/core/api/prisma_mappers.dart';
 import 'package:access_track/core/app_theme.dart';
 import 'package:access_track/core/modals/models.dart';
 import 'package:access_track/core/widgets/widgets.dart';
@@ -122,213 +125,140 @@ class _AppShellState extends State<_AppShell> {
   int _navIndex = 0;
   UserModel? _user;
 
-  late final TodayStats _stats;
-  late final List<ReportModel> _reports;
-  late final SyncStatusModel _syncStatus;
+  late final AccessTrackApi _api;
+  List<ReportModel> _reports = [];
+  TodayStats _stats = const TodayStats(
+    totalInspected: 0,
+    good: 0,
+    needsMaintenance: 0,
+    underReview: 0,
+  );
+  SyncStatusModel _syncStatus = SyncStatusModel(
+    isConnected: false,
+    synced: 0,
+    pending: 0,
+    failed: 0,
+    lastSyncTime: null,
+    pendingItems: const [],
+  );
 
   @override
   void initState() {
     super.initState();
-    _stats = const TodayStats(
-        totalInspected: 24, good: 19, needsMaintenance: 3, underReview: 2);
-    _reports = _mockReports();
-    _syncStatus = SyncStatusModel(
-      isConnected: true,
-      synced: 24,
-      pending: 2,
-      failed: 0,
-      lastSyncTime: DateTime.now().subtract(const Duration(minutes: 13)),
-      pendingItems: [
-        PendingSyncItem(
-            localId: '1',
-            deviceName: 'مبنى-ب — طابعة HP',
-            location: 'قسم الأرشيف',
-            sizeMb: 1.2,
-            queuedAt: DateTime.now().subtract(const Duration(minutes: 8))),
-      ],
-    );
+    _api = AccessTrackApi(createAccessTrackDio());
   }
 
-  List<ReportModel> _mockReports() => [
-        ReportModel(
-            id: '1',
-            reportNumber: 'RPT-08847',
-            deviceId: 'd1',
-            deviceName: 'حاسب آلي Dell OptiPlex 7090',
-            deviceType: 'computer',
-            deviceCode: 'EGY-CAI-0452-PC',
-            locationText: 'مبنى الإدارة المركزية — مكتب 302',
-            building: 'مبنى الإدارة المركزية',
-            floor: 'الطابق الثالث',
-            result: 'good',
-            notes: 'يعمل بكفاءة تامة، تم فحص جميع المكونات الداخلية والخارجية',
-            inspectorName: 'م. أحمد حسين',
-            inspectorId: 'u1',
-            latitude: 30.0444,
-            longitude: 31.2357,
-            createdAt: DateTime.now().subtract(const Duration(minutes: 33))),
-        ReportModel(
-            id: '2',
-            reportNumber: 'RPT-08843',
-            deviceId: 'd2',
-            deviceName: 'طابعة HP LaserJet Pro M404n',
-            deviceType: 'printer',
-            deviceCode: 'EGY-CAI-0321-PRN',
-            locationText: 'مبنى ب — قسم الأرشيف، مكتب 105',
-            building: 'مبنى ب',
-            floor: 'الطابق الأول',
-            result: 'faulty',
-            notes: 'لا تعمل — تحتاج تغيير كارتريدج وصيانة دورية شاملة',
-            inspectorName: 'م. أحمد حسين',
-            inspectorId: 'u1',
-            latitude: 30.0448,
-            longitude: 31.2361,
-            createdAt:
-                DateTime.now().subtract(const Duration(hours: 1, minutes: 38))),
-        ReportModel(
-            id: '3',
-            reportNumber: 'RPT-08839',
-            deviceId: 'd3',
-            deviceName: 'كاميرا مراقبة Hikvision DS-2CD #7',
-            deviceType: 'camera',
-            deviceCode: 'EGY-CAI-0189-CAM',
-            locationText: 'المدخل الرئيسي — بوابة الدخول الشمالية',
-            building: 'المبنى الرئيسي',
-            floor: 'الطابق الأرضي',
-            result: 'maintenance',
-            notes: 'الزاوية بحاجة معايرة، الصورة غير واضحة ليلاً',
-            inspectorName: 'م. خالد رضا',
-            inspectorId: 'u2',
-            latitude: 30.0441,
-            longitude: 31.2349,
-            createdAt: DateTime.now()
-                .subtract(const Duration(days: 1, hours: 2, minutes: 50))),
-        ReportModel(
-            id: '4',
-            reportNumber: 'RPT-08831',
-            deviceId: 'd4',
-            deviceName: 'شاشة Samsung 24" Business S24R650',
-            deviceType: 'computer',
-            deviceCode: 'EGY-CAI-0577-MON',
-            locationText: 'قاعة الاجتماعات — الطابق الثاني',
-            building: 'مبنى الإدارة المركزية',
-            floor: 'الطابق الثاني',
-            result: 'good',
-            notes: 'الشاشة تعمل بكفاءة — تم ضبط درجة السطوع',
-            inspectorName: 'م. أحمد حسين',
-            inspectorId: 'u1',
-            latitude: 30.0444,
-            longitude: 31.2357,
-            createdAt: DateTime.now()
-                .subtract(const Duration(days: 1, hours: 4, minutes: 30))),
-        ReportModel(
-            id: '5',
-            reportNumber: 'RPT-08822',
-            deviceId: 'd5',
-            deviceName: 'جهاز تحكم دخول Hikvision DS-K1T341',
-            deviceType: 'access_control',
-            deviceCode: 'EGY-CAI-0088-ACC',
-            locationText: 'بوابة 7 — مدخل الجناح الغربي',
-            building: 'الجناح الغربي',
-            floor: 'الطابق الأرضي',
-            result: 'minor',
-            notes: 'بطارية احتياطية تحتاج استبدال',
-            inspectorName: 'م. أحمد حسين',
-            inspectorId: 'u1',
-            latitude: 30.0439,
-            longitude: 31.2344,
-            createdAt:
-                DateTime.now().subtract(const Duration(days: 3, hours: 1))),
-        ReportModel(
-            id: '6',
-            reportNumber: 'RPT-08815',
-            deviceId: 'd6',
-            deviceName: 'بروجيكتور Epson EB-X51 XGA',
-            deviceType: 'projector',
-            deviceCode: 'EGY-CAI-0201-PRJ',
-            locationText: 'قاعة التدريب الكبرى — الطابق الثالث',
-            building: 'مبنى التدريب',
-            floor: 'الطابق الثالث',
-            result: 'good',
-            notes: 'يعمل بشكل ممتاز، الفلتر نظيف',
-            inspectorName: 'م. خالد رضا',
-            inspectorId: 'u2',
-            latitude: 30.0451,
-            longitude: 31.2368,
-            createdAt: DateTime.now().subtract(const Duration(days: 5))),
-        ReportModel(
-            id: '7',
-            reportNumber: 'RPT-08801',
-            deviceId: 'd7',
-            deviceName: 'ماسح ضوئي Canon imageFORMULA R40',
-            deviceType: 'printer',
-            deviceCode: 'EGY-CAI-0412-SCN',
-            locationText: 'مكتب السكرتارية — الطابق الأول',
-            building: 'مبنى الإدارة المركزية',
-            floor: 'الطابق الأول',
-            result: 'faulty',
-            notes: 'توقف عن العمل تماماً — يحتاج فحص من الشركة',
-            inspectorName: 'م. أحمد حسين',
-            inspectorId: 'u1',
-            latitude: 30.0444,
-            longitude: 31.2357,
-            createdAt:
-                DateTime.now().subtract(const Duration(days: 7, hours: 3))),
-      ];
+  Future<void> _refreshDashboard() async {
+    try {
+      await _api.pingHealth();
+      final dash = await _api.fetchTechnicianDashboard();
+      final raw = await _api.fetchMyHistory();
+      final reports = <ReportModel>[];
+      for (final e in raw) {
+        if (e is Map<String, dynamic>) {
+          reports.add(reportModelFromMyHistory(e));
+        } else if (e is Map) {
+          reports.add(reportModelFromMyHistory(Map<String, dynamic>.from(e)));
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _stats = todayStatsFromDashboard(Map<String, dynamic>.from(dash));
+        _reports = reports;
+        _syncStatus = SyncStatusModel(
+          isConnected: true,
+          synced: reports.length,
+          pending: 0,
+          failed: 0,
+          lastSyncTime: DateTime.now(),
+          pendingItems: const [],
+        );
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _syncStatus = SyncStatusModel(
+          isConnected: false,
+          synced: _reports.length,
+          pending: 0,
+          failed: 0,
+          lastSyncTime: _syncStatus.lastSyncTime,
+          pendingItems: const [],
+        );
+      });
+    }
+  }
+
+  Future<void> _performLogout() async {
+    await _api.logout();
+    if (!mounted) return;
+    setState(() {
+      _loggedIn = false;
+      _navIndex = 0;
+      _user = null;
+      _reports = [];
+      _stats = const TodayStats(
+        totalInspected: 0,
+        good: 0,
+        needsMaintenance: 0,
+        underReview: 0,
+      );
+    });
+  }
 
   Future<bool> _handleLogin(String empId, String pass) async {
-    await Future.delayed(const Duration(milliseconds: 1400));
-    setState(() {
-      _user = UserModel(
-          id: 'u1',
-          employeeId: empId,
-          name: 'أحمد حسين إبراهيم',
-          role: 'supervisor',
-          region: 'القاهرة',
-          totalInspections: 284,
-          monthInspections: 24,
-          completionRate: 97,
-          token: 'demo_token');
-      _loggedIn = true;
-    });
-    return true;
+    try {
+      final data = await _api.login(emailOrUsername: empId, password: pass);
+      if (data['accessToken'] == null) return false;
+      var user = UserModel.fromLoginEnvelope(data);
+      try {
+        final me = await _api.fetchMe();
+        user = user.copyWithProfile(me);
+      } catch (_) {}
+      setState(() {
+        _user = user;
+        _loggedIn = true;
+      });
+      await _refreshDashboard();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
-  DeviceModel _mockDevice(String code) => DeviceModel(
-      id: 'd_${code.hashCode}',
-      code: code,
-      name: 'Dell OptiPlex 7090',
-      type: 'computer',
-      brand: 'Dell OptiPlex',
-      location: 'مكتب 302',
-      building: 'مبنى الإدارة المركزية',
-      floor: 'الطابق الثالث',
-      room: 'مكتب 302',
-      status: 'good',
-      lastInspectorName: 'م. خالد رضا',
-      lastInspectionDate: DateTime(2025, 3, 12),
-      latitude: 30.04,
-      longitude: 31.23);
-
   void _openScan() => Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ScanBarcodeScreen(
-          onBarcodeScanned: (c) {
-            Navigator.pop(context);
-            _openDevice(c);
-          },
-          onManualSearch: (c) {
-            Navigator.pop(context);
-            _openDevice(c);
-          },
-          recentScans: const ['EGY-CAI-0452'],
+        context,
+        MaterialPageRoute(
+          builder: (_) => ScanBarcodeScreen(
+            onBarcodeScanned: (c) {
+              Navigator.pop(context);
+              _openDevice(c);
+            },
+            onManualSearch: (c) {
+              Navigator.pop(context);
+              _openDevice(c);
+            },
+            recentScans: _reports
+                .take(8)
+                .map((r) => r.deviceCode)
+                .where((c) => c.isNotEmpty)
+                .toList(),
+          ),
         ),
-      ));
+      );
 
-  void _openDevice(String code) {
-    final device = _mockDevice(code);
-    Navigator.push(
+  Future<void> _openDevice(String code) async {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    try {
+      final json = await _api.lookupDevice(code);
+      final device = deviceModelFromPrisma(json);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      await Navigator.push<void>(
         context,
         MaterialPageRoute(
           builder: (_) => DeviceDetailsScreen(
@@ -336,43 +266,101 @@ class _AppShellState extends State<_AppShell> {
             onBack: () => Navigator.pop(context),
             onStartInspection: () {
               Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => InspectionFormScreen(
-                      device: device,
-                      onBack: () => Navigator.pop(context),
-                      onSubmit: (draft) async {
-                        await Future.delayed(
-                            const Duration(milliseconds: 1800));
-                        if (mounted) {
-                          Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => InspectionSuccessScreen(
-                                  reportNumber:
-                                      'RPT-2025-${DateTime.now().millisecond + 8000}',
-                                  deviceName: device.name,
-                                  result: draft.result,
-                                  inspectorName: _user!.name,
-                                  lat: draft.latitude,
-                                  lng: draft.longitude,
-                                  onScanAnother: () => Navigator.of(context)
-                                      .popUntil((r) => r.isFirst),
-                                  onGoHome: () {
-                                    Navigator.of(context)
-                                        .popUntil((r) => r.isFirst);
-                                    setState(() => _navIndex = 0);
-                                  },
-                                ),
-                              ));
+                context,
+                MaterialPageRoute(
+                  builder: (_) => InspectionFormScreen(
+                    device: device,
+                    technicianId: _user!.apiUserId,
+                    onBack: () => Navigator.pop(context),
+                    onSubmit: (draft) async {
+                      final tid = _user!.apiUserId;
+                      if (tid == null) {
+                        return 'حساب المستخدم غير مرتبط بالخادم';
+                      }
+                      final pid = int.tryParse(draft.deviceId);
+                      if (pid == null) {
+                        return 'معرف الجهاز غير صالح';
+                      }
+                      try {
+                        final locationText = [
+                          if (device.building.isNotEmpty) device.building,
+                          if (device.location.isNotEmpty) device.location,
+                        ].join(' — ');
+                        final res = await _api.createInspection(
+                          deviceId: pid,
+                          technicianId: tid,
+                          inspectionStatus:
+                              mapDraftResultToInspectionStatus(draft.result),
+                          issueReason: draft.issueReason.isNotEmpty
+                              ? draft.issueReason
+                              : null,
+                          notes:
+                              draft.notes.isNotEmpty ? draft.notes : null,
+                          latitude: draft.latitude,
+                          longitude: draft.longitude,
+                          locationText: locationText.isNotEmpty
+                              ? locationText
+                              : null,
+                          inspectedAt: draft.createdAt,
+                        );
+                        final inspectionId = res['id'] as int?;
+                        final reportNumber = res['reportNumber'] as String? ??
+                            'INS-${inspectionId ?? ''}';
+                        if (inspectionId != null &&
+                            draft.imagePath != null &&
+                            draft.imagePath!.isNotEmpty) {
+                          await _api.uploadInspectionImage(
+                            inspectionId: inspectionId,
+                            filePath: draft.imagePath!,
+                          );
                         }
+                        await _refreshDashboard();
+                        if (!mounted) return null;
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => InspectionSuccessScreen(
+                              reportNumber: reportNumber,
+                              deviceName: device.name,
+                              result: draft.result,
+                              inspectorName: _user!.name,
+                              lat: draft.latitude,
+                              lng: draft.longitude,
+                              onScanAnother: () => Navigator.of(context)
+                                  .popUntil((r) => r.isFirst),
+                              onGoHome: () {
+                                Navigator.of(context)
+                                    .popUntil((r) => r.isFirst);
+                                setState(() => _navIndex = 0);
+                              },
+                            ),
+                          ),
+                        );
                         return null;
-                      },
-                    ),
-                  ));
+                      } catch (e) {
+                        return 'فشل الإرسال: $e';
+                      }
+                    },
+                  ),
+                ),
+              );
             },
           ),
-        ));
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'لم يتم العثور على الجهاز أو تعذر الاتصال بالخادم',
+              style: TextStyle(fontFamily: 'Cairo'),
+            ),
+          ),
+        );
+      }
+    }
   }
 
   void _openMonthlyReports() => Navigator.push(
@@ -383,9 +371,26 @@ class _AppShellState extends State<_AppShell> {
               inspectorName: _user!.name,
               region: _user!.region)));
   void _openNotifications() => Navigator.push(
-      context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
-  void _openPersonalData() => Navigator.push(context,
-      MaterialPageRoute(builder: (_) => PersonalDataScreen(user: _user!)));
+        context,
+        MaterialPageRoute(
+          builder: (_) => NotificationsScreen(api: _api),
+        ),
+      );
+
+  Future<void> _openPersonalData() async {
+    try {
+      final me = await _api.fetchMe();
+      if (!mounted) return;
+      setState(() => _user = _user!.copyWithProfile(me));
+    } catch (_) {}
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PersonalDataScreen(user: _user!),
+      ),
+    );
+  }
   void _openSettings() => Navigator.push(
       context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
 
@@ -396,8 +401,7 @@ class _AppShellState extends State<_AppShell> {
     final String title;
     switch (type) {
       case 'total':
-        filtered =
-            _reports.where((r) => r != null && _isToday(r.createdAt)).toList();
+        filtered = _reports.where((r) => _isToday(r.createdAt)).toList();
         title = l.statTotalInspected;
         break;
       case 'good':
@@ -406,12 +410,12 @@ class _AppShellState extends State<_AppShell> {
         break;
       case 'maintenance':
         filtered = _reports
-            .where((r) => r.result == 'maintenance' || r.result == 'minor')
+            .where((r) => r.result == 'minor' || r.result == 'faulty')
             .toList();
         title = l.statNeedsMaint;
         break;
       case 'review':
-        filtered = _reports.where((r) => r!.result == 'review').toList();
+        filtered = _reports.where((r) => r.result == 'review').toList();
         title = l.statUnderReview;
         break;
       default:
@@ -451,18 +455,13 @@ class _AppShellState extends State<_AppShell> {
       onPersonalData: _openPersonalData,
       onSettings: _openSettings,
       onStatTap: (type) => _openStatDetails(context, type),
-      onLogout: () => setState(() {
-        _loggedIn = false;
-        _navIndex = 0;
-      }),
+      onLogout: () {
+        _performLogout();
+      },
       onSetLocale: widget.onSetLocale,
       currentLocale: widget.currentLocale,
     );
   }
-}
-
-extension on Object {
-  get result => (this as ReportModel).result;
 }
 
 // ══════════════════════════════════════════════════════════
@@ -668,6 +667,8 @@ class _StatDetailSheet extends StatelessWidget {
         return AppColors.warning;
       case 'minor':
         return AppColors.maintenance;
+      case 'review':
+        return AppColors.info;
       default:
         return AppColors.info;
     }
